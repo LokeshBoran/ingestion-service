@@ -1,0 +1,27 @@
+version: '3.8'
+services:
+  ingestor:
+    build:
+      context: ..
+      dockerfile: scripts/Dockerfile
+    env_file:
+      - ../.env.example
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../data:/root/data
+    depends_on:
+      - sqlite
+      - prometheus
+
+  sqlite:
+    image: nouchka/sqlite3
+    volumes:
+      - ../data/ingest.db:/data/ingest.db
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ../scripts/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
