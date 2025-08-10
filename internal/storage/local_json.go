@@ -3,30 +3,41 @@ package storage
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"sync"
+	"time"
 
 	"go.uber.org/zap"
 )
 
 // LocalJSONStorage writes records to a local JSON file (append-only)
 type LocalJSONStorage struct {
-	path   string
+	dir    string
 	logger *zap.Logger
 	mu     sync.Mutex
 }
 
 // NewLocalJSONStorage constructs a LocalJSONStorage
-func NewLocalJSONStorage(path string, logger *zap.Logger) Storage {
-	return &LocalJSONStorage{path: path, logger: logger}
+func NewLocalJSONStorage(dir string, logger *zap.Logger) Storage {
+	return &LocalJSONStorage{dir: dir, logger: logger}
 }
 
-// Save persists records to the local JSON file
+// Save persists records to a new JSON file in the directory
 func (s *LocalJSONStorage) Save(ctx context.Context, records []Record) ([]Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0644)
+	// Ensure directory exists
+	if err := os.MkdirAll(s.dir, 0755); err != nil {
+		return records, err
+	}
+
+	filename := fmt.Sprintf("ingest_%d.json", time.Now().UnixNano())
+	fullpath := filepath.Join(s.dir, filename)
+	f, err := os.Create(fullpath)
 	if err != nil {
 		return records, err
 	}
@@ -42,28 +53,36 @@ func (s *LocalJSONStorage) Save(ctx context.Context, records []Record) ([]Record
 	return nil, nil
 }
 
-// ReadAll reads all records from the local JSON file
+// ReadAll reads all records from all JSON files in the directory
 func (s *LocalJSONStorage) ReadAll() ([]map[string]interface{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	f, err := os.Open(s.path)
+	var results []map[string]interface{}
+	files, err := filepath.Glob(filepath.Join(s.dir, "*.json"))
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 
-	var results []map[string]interface{}
-	dec := json.NewDecoder(f)
-	for {
-		var m map[string]interface{}
-		if err := dec.Decode(&m); err != nil {
-			if err.Error() == "EOF" {
+	for _, file := range files {
+		f, err := os.Open(file)
+		if err != nil {
+			s.logger.Error("failed to open file", zap.String("file", file), zap.Error(err))
+			continue
+		}
+		dec := json.NewDecoder(f)
+		for {
+			var m map[string]interface{}
+			if err := dec.Decode(&m); err != nil {
+				if err == io.EOF {
+					break
+				}
+				s.logger.Error("failed to decode record", zap.String("file", file), zap.Error(err))
 				break
 			}
-			return results, err
+			results = append(results, m)
 		}
-		results = append(results, m)
+		f.Close()
 	}
 	return results, nil
 }

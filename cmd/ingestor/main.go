@@ -54,7 +54,7 @@ func main() {
 		store = s3Store
 		storeReader = s3Store
 	default:
-		localStore := storage.NewLocalJSONStorage(cfg.Local.JSONPath, logger)
+		localStore := storage.NewLocalJSONStorage(cfg.Local.JSONDir, logger)
 		store = localStore
 		storeReader = localStore
 	}

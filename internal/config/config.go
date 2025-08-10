@@ -21,7 +21,7 @@ type Config struct {
 	}
 
 	Local struct {
-		JSONPath   string `envconfig:"LOCAL_JSON_PATH" default:"./data/logs.json"`
+		JSONDir    string `envconfig:"LOCAL_JSON_DIR" default:"./data/ingest"`
 		SQLitePath string `envconfig:"SQLITE_PATH" default:"./data/ingest.db"`
 	}
 
