@@ -15,13 +15,20 @@ import (
 	"github.com/LokeshBoran/ingestion-service/internal/httpclient"
 	"github.com/LokeshBoran/ingestion-service/internal/metrics"
 	"github.com/LokeshBoran/ingestion-service/internal/storage"
+	"github.com/joho/godotenv"
 	"go.uber.org/zap"
 )
 
 func main() {
+	_ = godotenv.Load() // loads .env file if present
+
 	cfg, err := config.Load()
 	if err != nil {
 		panic(err)
+	}
+
+	if cfg.Storage.Mode == "s3" && cfg.S3.Bucket == "" {
+		panic("S3_BUCKET is required in s3 mode")
 	}
 
 	logger, _ := zap.NewProduction()
@@ -29,14 +36,27 @@ func main() {
 
 	metrics.Init()
 
-	httpc := httpclient.New(cfg.HTTPClient)
+	httpc := httpclient.New(httpclient.Config{
+		MaxRetries:    cfg.HTTPClient.MaxRetries,
+		BackoffFactor: cfg.HTTPClient.BackoffFactor,
+		BackoffMax:    cfg.HTTPClient.BackoffMax,
+		Timeout:       cfg.HTTPClient.Timeout,
+	})
 
 	var store storage.Storage
+	var storeReader api.StorageReader
 	switch cfg.Storage.Mode {
 	case "s3":
-		store = storage.NewS3Storage(cfg.S3, logger)
+		s3Store := storage.NewS3Storage(storage.S3Config{
+			Bucket: cfg.S3.Bucket,
+			Region: cfg.S3.Region,
+		}, logger)
+		store = s3Store
+		storeReader = s3Store
 	default:
-		store = storage.NewLocalJSONStorage(cfg.Local.JSONPath, logger)
+		localStore := storage.NewLocalJSONStorage(cfg.Local.JSONPath, logger)
+		store = localStore
+		storeReader = localStore
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -45,7 +65,7 @@ func main() {
 	go startIngestion(ctx, cfg, httpc, store, logger)
 
 	jwtAuth := &auth.JWTAuth{Secret: cfg.Auth.JWTSecret}
-	router := api.NewRouter(store, jwtAuth)
+	router := api.NewRouter(storeReader, jwtAuth)
 	srv := &http.Server{Addr: fmt.Sprintf(":%d", cfg.HTTP.Port), Handler: router}
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {

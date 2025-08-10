@@ -1,0 +1,14 @@
+info:
+  contact: {}
+  description: API for retrieving ingested logs.
+  title: Data Ingestion Service API
+  version: "1.0"
+paths: {}
+securityDefinitions:
+  ApiKeyAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+  BasicAuth:
+    type: basic
+swagger: "2.0"

@@ -107,10 +107,10 @@ import (
     "syscall"
     "time"
 
-    "github.com/yourusername/ingestor/internal/config"
-    "github.com/yourusername/ingestor/internal/httpclient"
-    "github.com/yourusername/ingestor/internal/metrics"
-    "github.com/yourusername/ingestor/internal/storage"
+    "github.com/LokeshBoran/ingestion-service/internal/config"
+    "github.com/LokeshBoran/ingestion-service/internal/httpclient"
+    "github.com/LokeshBoran/ingestion-service/internal/metrics"
+    "github.com/LokeshBoran/ingestion-service/internal/storage"
     "go.uber.org/zap"
 )
 
@@ -525,11 +525,11 @@ import (
     "net/http"
 
     "github.com/gin-gonic/gin"
-    _ "github.com/yourusername/ingestor/docs" // swaggo generated docs
+    _ "github.com/LokeshBoran/ingestion-service/docs" // swaggo generated docs
     ginSwagger "github.com/swaggo/gin-swagger"
     swaggerFiles "github.com/swaggo/files"
-    "github.com/yourusername/ingestor/internal/auth"
-    "github.com/yourusername/ingestor/internal/metrics"
+    "github.com/LokeshBoran/ingestion-service/internal/auth"
+    "github.com/LokeshBoran/ingestion-service/internal/metrics"
 )
 
 // @title Data Ingestion Service API
@@ -758,9 +758,9 @@ import (
     "encoding/json"
     "time"
 
-    "github.com/yourusername/ingestor/internal/httpclient"
-    "github.com/yourusername/ingestor/internal/transform"
-    "github.com/yourusername/ingestor/internal/storage"
+    "github.com/LokeshBoran/ingestion-service/internal/httpclient"
+    "github.com/LokeshBoran/ingestion-service/internal/transform"
+    "github.com/LokeshBoran/ingestion-service/internal/storage"
     "go.uber.org/zap"
 )
 
@@ -946,7 +946,7 @@ import (
     "testing"
     "time"
 
-    "github.com/yourusername/ingestor/internal/httpclient"
+    "github.com/LokeshBoran/ingestion-service/internal/httpclient"
 )
 
 func TestGetRetriesOnServerError(t *testing.T) {
@@ -1001,7 +1001,7 @@ import (
     "os"
     "testing"
 
-    "github.com/yourusername/ingestor/internal/storage"
+    "github.com/LokeshBoran/ingestion-service/internal/storage"
     "go.uber.org/zap"
 )
 
@@ -1049,8 +1049,8 @@ import (
     "net/http/httptest"
     "testing"
 
-    "github.com/yourusername/ingestor/internal/api"
-    "github.com/yourusername/ingestor/internal/auth"
+    "github.com/LokeshBoran/ingestion-service/internal/api"
+    "github.com/LokeshBoran/ingestion-service/internal/auth"
     "github.com/gin-gonic/gin"
 )
 
@@ -1101,7 +1101,7 @@ import (
     "testing"
     "time"
 
-    "github.com/yourusername/ingestor/internal/transform"
+    "github.com/LokeshBoran/ingestion-service/internal/transform"
 )
 
 func TestToRecordMap(t *testing.T) {
@@ -1133,7 +1133,7 @@ import (
 
     "github.com/aws/aws-sdk-go/aws/session"
     "github.com/aws/aws-sdk-go/service/s3/s3manager"
-    "github.com/yourusername/ingestor/internal/storage"
+    "github.com/LokeshBoran/ingestion-service/internal/storage"
     "go.uber.org/zap"
 )
 
@@ -1186,7 +1186,7 @@ import (
     "os"
     "testing"
 
-    "github.com/yourusername/ingestor/internal/storage"
+    "github.com/LokeshBoran/ingestion-service/internal/storage"
     "go.uber.org/zap"
 )
 
@@ -1235,7 +1235,7 @@ import (
     "testing"
 
     "github.com/gin-gonic/gin"
-    "github.com/yourusername/ingestor/internal/auth"
+    "github.com/LokeshBoran/ingestion-service/internal/auth"
     "github.com/stretchr/testify/assert"
 )
 
@@ -1261,7 +1261,7 @@ import (
     "testing"
 
     "github.com/prometheus/client_golang/prometheus/testutil"
-    "github.com/yourusername/ingestor/internal/metrics"
+    "github.com/LokeshBoran/ingestion-service/internal/metrics"
 )
 
 func TestIngestedCounter(t *testing.T) {

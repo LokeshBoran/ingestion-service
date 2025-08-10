@@ -1,7 +1,7 @@
 package storage
 
 import (
-    "context"
+	"context"
 )
 
 // Record represents a generic data record for ingestion
@@ -15,5 +15,6 @@ type Record map[string]interface{}
 // so callers can retry only failures
 
 type Storage interface {
-    Save(ctx context.Context, records []Record) (failed []Record, err error)
+	Save(ctx context.Context, records []Record) ([]Record, error)
+	ReadAll() ([]map[string]interface{}, error)
 }
