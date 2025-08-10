@@ -9,7 +9,7 @@ import (
 )
 
 // BasicAuthMiddleware checks HTTP Basic or Bearer JWT
-func BasicAuthMiddleware(jwtAuth *JWTAuth) gin.HandlerFunc {
+func BasicAuthMiddleware(jwtAuth *JWTAuth, basicUser, basicPass string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if strings.HasPrefix(authHeader, "Bearer ") {
@@ -23,7 +23,7 @@ func BasicAuthMiddleware(jwtAuth *JWTAuth) gin.HandlerFunc {
 			}
 		}
 		user, pass, ok := c.Request.BasicAuth()
-		if ok && user == c.GetString("BASIC_USER") && pass == c.GetString("BASIC_PASS") {
+		if ok && user == basicUser && pass == basicPass {
 			c.Next()
 			return
 		}

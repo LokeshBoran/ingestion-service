@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"time"
 
 	"github.com/LokeshBoran/ingestion-service/internal/config"
@@ -14,11 +15,17 @@ import (
 )
 
 // startIngestion starts a ticker to fetch, transform, and save data periodically.
-func startIngestion(ctx context.Context, cfg *config.Config, httpc *httpclient.Client, store storage.Storage, logger *zap.Logger) {
+func startIngestion(ctx context.Context, cfg *config.Config, httpc httpclient.HTTPGetter, store storage.Storage, logger *zap.Logger) {
 	ticker := time.NewTicker(cfg.FlushInterval)
 	defer ticker.Stop()
 	source := "placeholder_api"
 	url := "https://jsonplaceholder.typicode.com/posts"
+
+	// Add checkpointing
+	checkpointPath := filepath.Join(cfg.Local.JSONDir, "checkpoint.txt")
+	checkpointer := storage.NewFileCheckpointer(checkpointPath)
+
+	// Use lastCheckpoint to fetch only new data
 
 	for {
 		select {
@@ -44,11 +51,19 @@ func startIngestion(ctx context.Context, cfg *config.Config, httpc *httpclient.C
 
 			// Transform
 			records := transform.TransformPosts(posts, source)
+			recordMaps := transform.ToRecordMap(records)
 
-			// Persist
-			failed, err := store.Save(ctx, transform.ToRecordMap(records))
-			if err != nil {
-				logger.Error("Store.Save encountered errors", zap.Error(err), zap.Int("failed_count", len(failed)))
+			// Convert []map[string]interface{} to []storage.Record
+			storageRecords := make([]storage.Record, len(recordMaps))
+			for i, m := range recordMaps {
+				storageRecords[i] = storage.Record(m)
+			}
+
+			_, err = store.Save(ctx, storageRecords)
+			if err == nil && len(records) > 0 {
+				// Save checkpoint as latest record's timestamp
+				latest := records[len(records)-1]
+				checkpointer.SaveCheckpoint(latest.IngestedAt.UnixNano())
 			}
 
 			// Metrics

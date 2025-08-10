@@ -15,11 +15,18 @@ import (
 	"go.uber.org/zap"
 )
 
+// S3Storage implements the Storage interface for AWS S3
 type S3Storage struct {
 	bucket   string
-	uploader *s3manager.Uploader
-	svc      *s3.S3
+	Uploader S3Uploader // Use interface for testability
+	Svc      S3API
 	logger   *zap.Logger
+}
+
+// S3API defines the subset of s3.S3 methods used by S3Storage (for testability)
+type S3API interface {
+	ListObjectsV2Pages(input *s3.ListObjectsV2Input, fn func(*s3.ListObjectsV2Output, bool) bool) error
+	GetObject(input *s3.GetObjectInput) (*s3.GetObjectOutput, error)
 }
 
 type S3Config struct {
@@ -31,7 +38,7 @@ func NewS3Storage(cfg S3Config, logger *zap.Logger) Storage {
 	sess := session.Must(session.NewSession(&aws.Config{Region: aws.String(cfg.Region)}))
 	uploader := s3manager.NewUploader(sess)
 	svc := s3.New(sess)
-	return &S3Storage{bucket: cfg.Bucket, uploader: uploader, svc: svc, logger: logger}
+	return &S3Storage{bucket: cfg.Bucket, Uploader: uploader, Svc: svc, logger: logger}
 }
 
 func (s *S3Storage) Save(ctx context.Context, records []Record) ([]Record, error) {
@@ -40,7 +47,7 @@ func (s *S3Storage) Save(ctx context.Context, records []Record) ([]Record, error
 		return records, err
 	}
 	key := fmt.Sprintf("ingest/%d.json", time.Now().UnixNano())
-	_, err = s.uploader.UploadWithContext(ctx, &s3manager.UploadInput{
+	_, err = s.Uploader.UploadWithContext(ctx, &s3manager.UploadInput{
 		Bucket: aws.String(s.bucket),
 		Key:    aws.String(key),
 		Body:   bytes.NewReader(data),
@@ -56,12 +63,12 @@ func (s *S3Storage) Save(ctx context.Context, records []Record) ([]Record, error
 func (s *S3Storage) ReadAll() ([]map[string]interface{}, error) {
 	var results []map[string]interface{}
 
-	err := s.svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
+	err := s.Svc.ListObjectsV2Pages(&s3.ListObjectsV2Input{
 		Bucket: aws.String(s.bucket),
 		Prefix: aws.String("ingest/"),
 	}, func(page *s3.ListObjectsV2Output, lastPage bool) bool {
 		for _, obj := range page.Contents {
-			out, err := s.svc.GetObject(&s3.GetObjectInput{
+			out, err := s.Svc.GetObject(&s3.GetObjectInput{
 				Bucket: aws.String(s.bucket),
 				Key:    obj.Key,
 			})
@@ -95,4 +102,8 @@ func (s *S3Storage) ReadAll() ([]map[string]interface{}, error) {
 		return nil, err
 	}
 	return results, nil
+}
+
+type S3Uploader interface {
+	UploadWithContext(ctx aws.Context, input *s3manager.UploadInput, opts ...func(*s3manager.Uploader)) (*s3manager.UploadOutput, error)
 }

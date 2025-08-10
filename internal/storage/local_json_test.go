@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/LokeshBoran/ingestion-service/internal/storage"
@@ -11,16 +12,9 @@ import (
 )
 
 func TestLocalJSONStorage_Save(t *testing.T) {
-	tmpFile, err := os.CreateTemp("", "logs*.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := tmpFile.Name()
-	tmpFile.Close()
-	defer os.Remove(path)
-
-	logger, _ := zap.NewNop()
-	store := storage.NewLocalJSONStorage(path, logger)
+	logger := zap.NewNop()
+	dir := t.TempDir()
+	store := storage.NewLocalJSONStorage(dir, logger)
 	records := []storage.Record{{"foo": "bar"}}
 
 	failed, err := store.Save(context.Background(), records)
@@ -32,13 +26,37 @@ func TestLocalJSONStorage_Save(t *testing.T) {
 	}
 
 	// verify file content
-	data, _ := os.ReadFile(path)
-	var decoded []map[string]interface{}
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		t.Fatalf("unmarshal failed: %v", err)
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("failed to read dir: %v", err)
 	}
-	if decoded[0]["foo"] != "bar" {
-		t.Errorf("unexpected content: %+v", decoded)
+	if len(files) == 0 {
+		t.Fatalf("no files found in dir")
+	}
+	var found bool
+	for _, file := range files {
+		if filepath.Ext(file.Name()) == ".json" {
+			fpath := filepath.Join(dir, file.Name())
+			f, err := os.Open(fpath)
+			if err != nil {
+				t.Fatalf("failed to open file: %v", err)
+			}
+			defer f.Close()
+			dec := json.NewDecoder(f)
+			for dec.More() {
+				var decoded map[string]interface{}
+				if err := dec.Decode(&decoded); err != nil {
+					t.Fatalf("unmarshal failed: %v", err)
+				}
+				if decoded["foo"] != "bar" {
+					t.Errorf("unexpected content: %+v", decoded)
+				}
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no json records found")
 	}
 }
 
@@ -68,5 +86,14 @@ func TestLocalJSONStorage_SaveAndReadAll(t *testing.T) {
 	}
 	if len(all) != 3 {
 		t.Errorf("expected 3 records, got %d", len(all))
+	}
+}
+
+func TestLocalJSONStorage_Save_Error(t *testing.T) {
+	logger := zap.NewNop()
+	store := storage.NewLocalJSONStorage("/root/forbidden", logger)
+	_, err := store.Save(context.Background(), []storage.Record{{"foo": "bar"}})
+	if err == nil {
+		t.Error("expected error for unwritable dir")
 	}
 }

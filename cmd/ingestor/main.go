@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -45,6 +46,7 @@ func main() {
 
 	var store storage.Storage
 	var storeReader api.StorageReader
+	var checkpointer storage.Checkpointer
 	switch cfg.Storage.Mode {
 	case "s3":
 		s3Store := storage.NewS3Storage(storage.S3Config{
@@ -53,10 +55,14 @@ func main() {
 		}, logger)
 		store = s3Store
 		storeReader = s3Store
+		// For S3, you may want to store checkpoint elsewhere
+		checkpointer = storage.NewFileCheckpointer("/tmp/s3_checkpoint.txt")
 	default:
 		localStore := storage.NewLocalJSONStorage(cfg.Local.JSONDir, logger)
 		store = localStore
 		storeReader = localStore
+		checkpointPath := filepath.Join(cfg.Local.JSONDir, "checkpoint.txt")
+		checkpointer = storage.NewFileCheckpointer(checkpointPath)
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -65,7 +71,7 @@ func main() {
 	go startIngestion(ctx, cfg, httpc, store, logger)
 
 	jwtAuth := &auth.JWTAuth{Secret: cfg.Auth.JWTSecret}
-	router := api.NewRouter(storeReader, jwtAuth)
+	router := api.NewRouter(storeReader, jwtAuth, checkpointer, cfg.Auth.BasicUser, cfg.Auth.BasicPass)
 	srv := &http.Server{Addr: fmt.Sprintf(":%d", cfg.HTTP.Port), Handler: router}
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
